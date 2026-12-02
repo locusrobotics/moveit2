@@ -42,6 +42,7 @@
 #include <Eigen/Geometry>
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <moveit/trajectory_processing/time_optimal_trajectory_generation.hpp>
 #include <vector>
 #include <moveit/utils/logger.hpp>
@@ -356,11 +357,17 @@ std::list<std::pair<double, bool>> Path::getSwitchingPoints() const
 }
 
 std::optional<Trajectory> Trajectory::create(const Path& path, const Eigen::VectorXd& max_velocity,
-                                             const Eigen::VectorXd& max_acceleration, double time_step)
+                                             const Eigen::VectorXd& max_acceleration, double time_step,
+                                             double min_step_duration)
 {
   if (time_step <= 0)
   {
     RCLCPP_ERROR(getLogger(), "The trajectory is invalid because the time step is <= 0.0.");
+    return std::nullopt;
+  }
+  if (min_step_duration < 0.0)
+  {
+    RCLCPP_ERROR(getLogger(), "The trajectory is invalid because the minimum step duration is < 0.0.");
     return std::nullopt;
   }
 
@@ -402,7 +409,21 @@ std::optional<Trajectory> Trajectory::create(const Path& path, const Eigen::Vect
   ++it;
   while (it != output.trajectory_.end())
   {
-    it->time_ = previous->time_ + (it->path_pos_ - previous->path_pos_) / ((it->path_vel_ + previous->path_vel_) / 2.0);
+    const double step_duration = (it->path_pos_ - previous->path_pos_) / ((it->path_vel_ + previous->path_vel_) / 2.0);
+    const bool too_short = min_step_duration > 0.0 && !(step_duration >= min_step_duration);
+    if (too_short && std::next(it) != output.trajectory_.end())
+    {
+      it = output.trajectory_.erase(it);
+      continue;
+    }
+    if (too_short && previous != output.trajectory_.begin())
+    {
+      const std::list<TrajectoryStep>::iterator before_previous = std::prev(previous);
+      output.trajectory_.erase(previous);
+      previous = before_previous;
+      continue;
+    }
+    it->time_ = previous->time_ + step_duration;
     previous = it;
     ++it;
   }
@@ -916,8 +937,12 @@ Eigen::VectorXd Trajectory::getAcceleration(double time) const
 }
 
 TimeOptimalTrajectoryGeneration::TimeOptimalTrajectoryGeneration(const double path_tolerance, const double resample_dt,
-                                                                 const double min_angle_change)
-  : path_tolerance_(path_tolerance), resample_dt_(resample_dt), min_angle_change_(min_angle_change)
+                                                                 const double min_angle_change,
+                                                                 const double min_step_duration)
+  : path_tolerance_(path_tolerance)
+  , resample_dt_(resample_dt)
+  , min_angle_change_(min_angle_change)
+  , min_step_duration_(min_step_duration)
 {
 }
 
@@ -1234,7 +1259,8 @@ bool TimeOptimalTrajectoryGeneration::doTimeParameterizationCalculations(robot_t
     return false;
   }
 
-  std::optional<Trajectory> parameterized = Trajectory::create(*path, max_velocity, max_acceleration, DEFAULT_TIMESTEP);
+  std::optional<Trajectory> parameterized =
+      Trajectory::create(*path, max_velocity, max_acceleration, DEFAULT_TIMESTEP, min_step_duration_);
   if (!parameterized)
   {
     RCLCPP_ERROR(getLogger(), "Couldn't create trajectory");
