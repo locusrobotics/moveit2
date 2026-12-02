@@ -409,8 +409,7 @@ std::optional<Trajectory> Trajectory::create(const Path& path, const Eigen::Vect
   ++it;
   while (it != output.trajectory_.end())
   {
-    const double step_duration =
-        (it->path_pos_ - previous->path_pos_) / ((it->path_vel_ + previous->path_vel_) / 2.0);
+    const double step_duration = (it->path_pos_ - previous->path_pos_) / ((it->path_vel_ + previous->path_vel_) / 2.0);
     const bool too_short = min_step_duration > 0.0 && !(step_duration >= min_step_duration);
     if (too_short && std::next(it) != output.trajectory_.end())
     {
