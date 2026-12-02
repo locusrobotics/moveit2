@@ -125,6 +125,7 @@ class Trajectory
 {
 public:
   /// @brief Generates a time-optimal trajectory.
+  /// @returns std::nullopt if the trajectory couldn't be parameterized.
   static std::optional<Trajectory> create(const Path& path, const Eigen::VectorXd& max_velocity,
                                           const Eigen::VectorXd& max_acceleration, double time_step = 0.001,
                                           double min_step_duration = 0.0);
