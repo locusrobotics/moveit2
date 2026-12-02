@@ -125,9 +125,9 @@ class Trajectory
 {
 public:
   /// @brief Generates a time-optimal trajectory.
-  /// @returns std::nullopt if the trajectory couldn't be parameterized.
   static std::optional<Trajectory> create(const Path& path, const Eigen::VectorXd& max_velocity,
-                                          const Eigen::VectorXd& max_acceleration, double time_step = 0.001);
+                                          const Eigen::VectorXd& max_acceleration, double time_step = 0.001,
+                                          double min_step_duration = 0.0);
 
   /// @brief Returns the optimal duration of the trajectory
   double getDuration() const;
@@ -194,7 +194,7 @@ class TimeOptimalTrajectoryGeneration : public TimeParameterization
 {
 public:
   TimeOptimalTrajectoryGeneration(const double path_tolerance = DEFAULT_PATH_TOLERANCE, const double resample_dt = 0.1,
-                                  const double min_angle_change = 0.001);
+                                  const double min_angle_change = 0.001, const double min_step_duration = 0.0);
 
   // clang-format off
 /**
@@ -278,6 +278,7 @@ private:
   const double path_tolerance_;
   const double resample_dt_;
   const double min_angle_change_;
+  const double min_step_duration_;
 };
 
 // clang-format off
